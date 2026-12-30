@@ -108,6 +108,7 @@ esp = adafruit_esp32spi.ESP_SPIcontrol(
     DigitalInOut(board.ESP_RESET),
 )
 pool = adafruit_connection_manager.get_radio_socketpool(esp)
+connection_manager = adafruit_connection_manager.get_connection_manager(pool)
 ssl_context = adafruit_connection_manager.get_radio_ssl_context(esp)
 requests = adafruit_requests.Session(pool, ssl_context)
 
@@ -145,6 +146,7 @@ def fetch():
 
 def recover_network(failures):
     """Clean up after a failed fetch so that the next one can succeed."""
+    global requests
     watchdog.feed()
     try:
         # A half-read response would otherwise block every later request with
@@ -152,6 +154,9 @@ def recover_network(failures):
         adafruit_connection_manager.connection_manager_close_all(pool)
     except Exception as e:
         print("closing sockets failed:", repr(e))
+    # The old session still holds the failed response, and would try to release
+    # its closed socket on every later request ("Socket not managed").
+    requests = adafruit_requests.Session(pool, ssl_context)
 
     watchdog.feed()
     try:
@@ -202,7 +207,7 @@ def main():
         gc.collect()
         if now() - last_memory_report >= MEMORY_REPORT_INTERVAL:
             last_memory_report = now()
-            print("Uptime", now(), "s, free memory", gc.mem_free())
+            print("Uptime", now(), "s, free memory", gc.mem_free(), ", open sockets", connection_manager.available_socket_count, " of ", connection_manager.managed_socket_count)
 
         for _ in range(FLIGHT_CHANGE):
             watchdog.feed()
