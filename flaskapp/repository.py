@@ -101,7 +101,7 @@ def record_fr24_result(db, icao, fr24_data):
 def get_recent(db, minutes=1):
     cutoff = datetime.datetime.now() - datetime.timedelta(minutes=minutes)
     query = """
-        SELECT flight, registration, dest_icao, orig_icao, alt_baro, latitude, longitude
+        SELECT icao, flight, registration, dest_icao, orig_icao, alt_baro, latitude, longitude
         FROM flights
         WHERE dest_icao IS NOT NULL
           AND orig_icao IS NOT NULL
